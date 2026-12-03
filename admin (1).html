@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BB Win — Admin Panel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#07100d;color:#eefcf6;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(circle at 20% 0%,rgba(0,255,170,.12),transparent 32%),radial-gradient(circle at 90% 10%,rgba(0,180,255,.09),transparent 30%);pointer-events:none}
+.wrap{width:min(980px,100%);margin:auto;padding:24px 16px 60px;position:relative}.brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}.logo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#18e69a,#087f5b);font-weight:900;box-shadow:0 0 30px rgba(24,230,154,.25)}h1{font-size:22px;margin:0}.muted{color:#8da99e;font-size:13px;margin:4px 0 0}
+.card{background:rgba(10,24,20,.86);border:1px solid rgba(126,255,215,.12);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 40px rgba(0,0,0,.18);backdrop-filter:blur(10px)}.card h2{font-size:17px;margin:0 0 5px}.card p{font-size:12px;color:#8da99e;margin:0 0 16px}
+.login{max-width:430px;margin:12vh auto 0;text-align:center}.login .logo{margin:0 auto 14px}.login h1{font-size:24px}.field{margin:11px 0;text-align:left}.field label{display:block;font-size:12px;color:#9fb8ae;margin:0 0 6px}.field input{width:100%;border:1px solid #203a31;background:#07120f;color:#fff;border-radius:11px;padding:12px 13px;outline:none}.field input:focus{border-color:#18d995;box-shadow:0 0 0 3px rgba(24,217,149,.08)}button{border:0;cursor:pointer;color:#fff;border-radius:10px;padding:10px 13px;font-weight:700;background:#12382c}button:hover{filter:brightness(1.08)}.primary{background:linear-gradient(135deg,#17d993,#087f5b);width:100%;margin-top:8px}.danger{background:#482126}.ghost{background:#10231d}.msg{font-size:12px;color:#ff9e9e;margin-top:10px;min-height:16px}.ok{color:#5df0b1!important}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.actions{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:650px){.grid{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)}.row:last-child{border-bottom:0}.name{font-weight:800;font-size:14px}.sub{font-size:11px;color:#829b91;margin-top:3px}.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.mini{padding:7px 9px;font-size:11px}.toggle{width:44px;height:24px;padding:0;border-radius:99px;background:#263d35;position:relative}.toggle:after{content:"";position:absolute;width:18px;height:18px;top:3px;left:3px;border-radius:50%;background:#789188;transition:.2s}.toggle.on{background:#087f5b}.toggle.on:after{left:23px;background:#fff}
+.status{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:650px){.status{grid-template-columns:1fr}}.stat{padding:13px;border:1px solid rgba(255,255,255,.06);border-radius:13px;background:#091812}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:#819b90}.notice{font-size:11px;color:#8fa89f;line-height:1.6;padding:10px 0 0}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section id="login" class="login card">
+  <div class="logo">BB</div><h1>Admin Panel</h1><div class="muted">Payment Channel & Deposit Bonus</div>
+  <div class="field"><label>Admin Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter admin password"></div>
+  <button class="primary" onclick="loginAdmin()">LOGIN TO ADMIN</button><div id="loginMsg" class="msg"></div>
+</section>
+
+<main id="panel" class="hidden">
+  <div class="topbar"><div class="brand"><div class="logo">BB</div><div><h1>Admin Configuration</h1><div class="muted">Firebase-backed settings</div></div></div><div class="actions"><button class="ghost" onclick="loadData()">↻ Refresh</button><button class="danger" onclick="logoutAdmin()">Logout</button></div></div>
+
+  <div class="card"><div class="status"><div class="stat"><b id="channelCount">0</b><span>Active channels</span></div><div class="stat"><b id="bonusStatus">OFF</b><span>Bonus display</span></div><div class="stat"><b id="syncStatus">—</b><span>Firebase</span></div></div></div>
+
+  <div class="card"><h2>Payment Channels</h2><p>Add, edit, enable/disable or remove channels displayed on the User Deposit page.</p><div id="channelList"></div></div>
+
+  <div class="card"><h2>Add Payment Channel</h2><div class="grid"><div class="field"><label>Channel name</label><input id="chName" placeholder="NAGAD PERSONAL"></div><div class="field"><label>Account / Number</label><input id="chAccount" placeholder="01XXXXXXXXX"></div><div class="field"><label>Display text</label><input id="chText" placeholder="SEND MONEY"></div><div class="field"><label>Badge</label><input id="chBadge" placeholder="HOT"></div></div><button class="primary" style="width:auto" onclick="addChannel()">+ Add Channel</button></div>
+
+  <div class="card"><h2>Deposit Bonus Display</h2><p>This controls the bonus label shown on eligible deposit amounts. It does not directly credit user balances.</p><div class="grid"><div class="field"><label>Bonus percentage</label><input id="bonusPercent" type="number" min="0" max="1000" step="0.01"></div><div class="field"><label>Minimum deposit</label><input id="bonusMin" type="number" min="0"></div><div class="field"><label>Maximum deposit</label><input id="bonusMax" type="number" min="0"></div><div class="field"><label>Badge text</label><input id="bonusLabel" placeholder="157% BONUS"></div></div><div class="actions"><button onclick="saveBonus()">Save Bonus Settings</button><button class="ghost" onclick="setBonusOff()">Disable Bonus</button></div></div>
+
+  <div class="card"><h2>Firebase Paths</h2><p>These are the shared settings used by the user-side page.</p><div class="sub">Payment channels: <b>settings/paymentChannels</b></div><div class="sub" style="margin-top:6px">Deposit bonus: <b>settings/depositBonus</b></div><div class="notice">Security note: this page uses the same client-side password hash currently present in your HTML. For production, Firebase Authentication + Realtime Database Security Rules is stronger.</div></div>
+</main>
+</div>
+
+<script type="module">
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const FIREBASE_CONFIG={apiKey:"AIzaSyYdkmmNVRVIMOreCVVdwq5PWbw83u000xLyL8",authDomain:"betbaji-52128.firebaseapp.com",databaseURL:"https://betbaji-52128-default-rtdb.firebaseio.com/",projectId:"betbaji-52128",storageBucket:"betbaji-52128.firebasestorage.app",messagingSenderId:"149143609250",appId:"1:149143609250:web:048f7c743ceb2c0d8d9cfb"};
+const ADMIN_HASH='73b4ed362ff10a81aaf2683a9bf913f7d77856cc291d69fc465e3cd35b033b91';
+const DEFAULT_CHANNELS=[{id:'nagad-personal',name:'NAGAD PERSONAL',account:'',text:'SEND MONEY',badge:'HOT',enabled:true,sort:1},{id:'bkash-personal',name:'BKASH PERSONAL',account:'',text:'SEND MONEY',badge:'HOT',enabled:true,sort:2}];
+const DEFAULT_BONUS={enabled:true,percent:157,minDeposit:500,maxDeposit:50000,label:'157% BONUS'};
+const app=getApps().find(a=>a.name==='BB_ADMIN_SEPARATE')||initializeApp(FIREBASE_CONFIG,'BB_ADMIN_SEPARATE');
+const db=getDatabase(app); let channels={}; let bonus={...DEFAULT_BONUS};
+const sha256=async s=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');};
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+window.loginAdmin=async()=>{const p=document.getElementById('password').value.trim();const msg=document.getElementById('loginMsg');if(!p){msg.textContent='Password দিন';return}if(await sha256(p)!==ADMIN_HASH){msg.textContent='ভুল Admin password';return}sessionStorage.setItem('bb_admin_ok','1');showPanel();loadData();};
+window.logoutAdmin=()=>{sessionStorage.removeItem('bb_admin_ok');document.getElementById('panel').classList.add('hidden');document.getElementById('login').classList.remove('hidden');document.getElementById('password').value='';};
+function showPanel(){document.getElementById('login').classList.add('hidden');document.getElementById('panel').classList.remove('hidden');}
+window.loadData=async()=>{setStatus('Loading…');try{const c=await get(ref(db,'settings/paymentChannels'));channels=c.exists()?c.val():Object.fromEntries(DEFAULT_CHANNELS.map(x=>[x.id,x]));const b=await get(ref(db,'settings/depositBonus'));bonus=b.exists()?{...DEFAULT_BONUS,...b.val()}:{...DEFAULT_BONUS};render();setStatus('Connected');}catch(e){console.error(e);setStatus('Failed');alert('Firebase read failed: '+e.message)}};
+function setStatus(t){document.getElementById('syncStatus').textContent=t;}
+function render(){const arr=Object.entries(channels).sort((a,b)=>(a[1].sort||0)-(b[1].sort||0));document.getElementById('channelCount').textContent=arr.filter(([,x])=>x.enabled!==false).length;document.getElementById('bonusStatus').textContent=bonus.enabled?`${bonus.percent}%`:'OFF';document.getElementById('bonusPercent').value=bonus.percent??157;document.getElementById('bonusMin').value=bonus.minDeposit??500;document.getElementById('bonusMax').value=bonus.maxDeposit??50000;document.getElementById('bonusLabel').value=bonus.label??`${bonus.percent}% BONUS`;const list=document.getElementById('channelList');if(!arr.length){list.innerHTML='<div class="sub">No channels.</div>';return}list.innerHTML=arr.map(([id,x])=>`<div class="row"><div><div class="name">${esc(x.name||id)}</div><div class="sub">${esc(x.account||'Account not set')} · ${x.enabled!==false?'Active':'Disabled'}</div></div><div class="btns"><button class="toggle ${x.enabled!==false?'on':''}" title="Enable/Disable" onclick="toggleChannel('${esc(id)}')"></button><button class="mini" onclick="editChannel('${esc(id)}')">Edit</button><button class="mini danger" onclick="deleteChannel('${esc(id)}')">Delete</button></div></div>`).join('');}
+window.addChannel=async()=>{const name=document.getElementById('chName').value.trim();if(!name){alert('Channel name দিন');return}const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Date.now().toString().slice(-5);channels[id]={name,account:document.getElementById('chAccount').value.trim(),text:document.getElementById('chText').value.trim()||'SEND MONEY',badge:document.getElementById('chBadge').value.trim()||'HOT',enabled:true,sort:Object.keys(channels).length+1};await set(ref(db,'settings/paymentChannels'),channels);['chName','chAccount','chText','chBadge'].forEach(i=>document.getElementById(i).value='');render();};
+window.toggleChannel=async id=>{if(!channels[id])return;channels[id].enabled=channels[id].enabled===false;await set(ref(db,'settings/paymentChannels'),channels);render();};
+window.editChannel=async id=>{const x=channels[id];const name=prompt('Channel name',x.name||'');if(name===null)return;const account=prompt('Account / number',x.account||'');if(account===null)return;const text=prompt('Display text',x.text||'SEND MONEY');if(text===null)return;const badge=prompt('Badge',x.badge||'HOT');if(badge===null)return;Object.assign(x,{name,account,text,badge});await set(ref(db,'settings/paymentChannels'),channels);render();};
+window.deleteChannel=async id=>{if(!confirm('এই payment channel delete করবেন?'))return;delete channels[id];await set(ref(db,'settings/paymentChannels'),channels);render();};
+window.saveBonus=async()=>{const percent=Number(document.getElementById('bonusPercent').value||0);bonus={enabled:percent>0,percent,minDeposit:Number(document.getElementById('bonusMin').value||0),maxDeposit:Number(document.getElementById('bonusMax').value||0),label:document.getElementById('bonusLabel').value.trim()||`${percent}% BONUS`};await set(ref(db,'settings/depositBonus'),bonus);render();};
+window.setBonusOff=async()=>{bonus={...bonus,enabled:false};await set(ref(db,'settings/depositBonus'),bonus);render();};
+if(sessionStorage.getItem('bb_admin_ok')==='1')showPanel();
+if(document.getElementById('password'))document.getElementById('password').addEventListener('keydown',e=>{if(e.key==='Enter')loginAdmin()});
+</script>
+</body></html>
