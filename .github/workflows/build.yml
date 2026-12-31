@@ -156,17 +156,17 @@ jobs:
                   bar.setBackgroundColor(Color.parseColor("#1976D2"));
                   TextView title = new TextView(this);
                   title.setText("\u2630");
-                  title.setTextSize(20);
+                  title.setTextSize(12);
                   title.setTextColor(Color.WHITE);
                   title.setGravity(Gravity.CENTER);
                   TextView close = new TextView(this);
                   close.setText("\u2715");
-                  close.setTextSize(20);
+                  close.setTextSize(13);
                   close.setTextColor(Color.WHITE);
                   close.setGravity(Gravity.CENTER);
                   close.setOnClickListener(v -> stopSelf());
-                  bar.addView(title, new LinearLayout.LayoutParams(0, (int) (40 * d), 1));
-                  bar.addView(close, new LinearLayout.LayoutParams((int) (48 * d), (int) (40 * d)));
+                  bar.addView(title, new LinearLayout.LayoutParams(0, (int) (24 * d), 1));
+                  bar.addView(close, new LinearLayout.LayoutParams((int) (44 * d), (int) (24 * d)));
                   panel.addView(bar);
 
                   web = new WebView(this);
@@ -179,24 +179,34 @@ jobs:
                       }
                   });
                   web.loadUrl(readUrl());
-                  panel.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+                  final int baseW = m.widthPixels;
+                  final int baseH = (int) (m.heightPixels * 0.8);
+                  final int bars = (int) (24 * d) + (int) (16 * d);
+                  final float[] scale = {0.85f};
+                  FrameLayout box = new FrameLayout(this);
+                  box.addView(web, new FrameLayout.LayoutParams(baseW, baseH));
+                  web.setPivotX(0);
+                  web.setPivotY(0);
+                  web.setScaleX(scale[0]);
+                  web.setScaleY(scale[0]);
+                  panel.addView(box, new LinearLayout.LayoutParams(-1, 0, 1));
 
                   TextView grip = new TextView(this);
                   grip.setText("\u2921");
-                  grip.setTextSize(18);
+                  grip.setTextSize(10);
                   grip.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
                   grip.setPadding(0, 0, (int) (12 * d), 0);
                   grip.setBackgroundColor(Color.parseColor("#DDDDDD"));
-                  panel.addView(grip, new LinearLayout.LayoutParams(-1, (int) (32 * d)));
+                  panel.addView(grip, new LinearLayout.LayoutParams(-1, (int) (16 * d)));
 
                   panelParams = new WindowManager.LayoutParams(
-                          (int) (m.widthPixels * 0.9), (int) (m.heightPixels * 0.6),
+                          (int) (baseW * scale[0]), (int) (baseH * scale[0]) + bars,
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                           WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                           PixelFormat.TRANSLUCENT);
                   panelParams.gravity = Gravity.TOP | Gravity.START;
-                  panelParams.x = (int) (m.widthPixels * 0.05);
-                  panelParams.y = (int) (m.heightPixels * 0.15);
+                  panelParams.x = (int) (m.widthPixels * 0.07);
+                  panelParams.y = (int) (m.heightPixels * 0.1);
                   panelParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
 
                   // top bar: drag to move, tap to minimize
@@ -228,21 +238,23 @@ jobs:
 
                   // bottom bar: drag up = smaller, drag down = bigger
                   grip.setOnTouchListener(new View.OnTouchListener() {
-                      float startX, startY;
-                      int w, h;
+                      float startX, startY, startScale;
 
                       @Override
                       public boolean onTouch(View v, MotionEvent e) {
                           if (e.getAction() == MotionEvent.ACTION_DOWN) {
                               startX = e.getRawX();
                               startY = e.getRawY();
-                              w = panelParams.width;
-                              h = panelParams.height;
+                              startScale = scale[0];
                           } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
-                              int nw = w + (int) (e.getRawX() - startX);
-                              int nh = h + (int) (e.getRawY() - startY);
-                              panelParams.width = Math.max((int) (180 * d), Math.min(m.widthPixels, nw));
-                              panelParams.height = Math.max((int) (200 * d), Math.min(m.heightPixels, nh));
+                              float sx = (e.getRawX() - startX) / baseW;
+                              float sy = (e.getRawY() - startY) / baseH;
+                              float change = Math.abs(sx) > Math.abs(sy) ? sx : sy;
+                              scale[0] = Math.max(0.35f, Math.min(1f, startScale + change));
+                              web.setScaleX(scale[0]);
+                              web.setScaleY(scale[0]);
+                              panelParams.width = (int) (baseW * scale[0]);
+                              panelParams.height = (int) (baseH * scale[0]) + bars;
                               wm.updateViewLayout(panel, panelParams);
                           }
                           return true;
