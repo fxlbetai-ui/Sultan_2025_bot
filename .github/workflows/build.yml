@@ -7,13 +7,13 @@ on:
 env:
   # এখানে আপনার ওয়েবসাইটের লিংক দিন
   APP_URL: "https://www.ck44n.com"
-  # এখানে GitHub-এর ইউজার স্ক্রিপ্টের লিংক দিন
-  SCRIPT_URL: "https://files.catbox.moe/ghtaoe.js"
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/my/bubble app/src/main/assets
           printf '%s' "$APP_URL" > app/src/main/assets/url.txt
-          printf '%s' "$SCRIPT_URL" > app/src/main/assets/script.txt
+          cp script.user.js app/src/main/assets/script.js
 
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -75,13 +75,11 @@ jobs:
           import android.webkit.*;
           import java.io.ByteArrayInputStream;
           import java.io.InputStream;
-          import java.net.HttpURLConnection;
-          import java.net.URL;
           import java.util.Scanner;
 
           public class MainActivity extends Activity {
               private WebView web;
-              private volatile String script = "";
+              private String script = "";
 
               private final String[] ads = {"doubleclick.net", "googlesyndication.com",
                       "googleadservices.com", "adservice.google.com", "adnxs.com",
@@ -98,7 +96,8 @@ jobs:
                   web.setWebChromeClient(new WebChromeClient() {
                       @Override
                       public boolean onConsoleMessage(ConsoleMessage msg) {
-                          if (msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                          if (msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                                  && !msg.message().contains("passive event listener")) {
                               toast("Error: " + msg.message());
                           }
                           return true;
@@ -125,38 +124,23 @@ jobs:
                           if (!script.isEmpty()) {
                               v.evaluateJavascript("(function(){var unsafeWindow=window;"
                                       + "function GM_addStyle(c){var s=document.createElement('style');"
-                                      + "s.textContent=c;document.head.appendChild(s);}\n"
+                                      + "s.textContent=c;document.head.appendChild(s);}"
+                                  + "function GM_setValue(k,v){localStorage.setItem('gm_'+k,JSON.stringify(v));}"
+                                  + "function GM_getValue(k,d){var v=localStorage.getItem('gm_'+k);"
+                                  + "return v===null?d:JSON.parse(v);}"
+                                  + "function GM_deleteValue(k){localStorage.removeItem('gm_'+k);}\n"
                                       + script + "\n})();", null);
                           }
                       }
                   });
 
-                  // download the latest script, then open the site
-                  new Thread(() -> {
-                      script = getSharedPreferences("app", MODE_PRIVATE).getString("js", "");
-                      try {
-                          String link = asset("script.txt");
-                          if (link.startsWith("https://github.com/")) {
-                              link = link.replace("github.com", "raw.githubusercontent.com")
-                                      .replace("/blob/", "/");
-                          }
-                          HttpURLConnection c = (HttpURLConnection) new URL(link).openConnection();
-                          c.setConnectTimeout(8000);
-                          c.setReadTimeout(8000);
-                          if (c.getResponseCode() == 200) {
-                              try (InputStream in = c.getInputStream()) {
-                                  script = new Scanner(in, "UTF-8").useDelimiter("\\A").next();
-                              }
-                              getSharedPreferences("app", MODE_PRIVATE).edit().putString("js", script).apply();
-                          toast("Script loaded: " + script.length());
-                      } else {
-                          toast("Script link failed: " + c.getResponseCode());
-                          }
-                      } catch (Exception e) {
-                      toast("Script error: " + e.getMessage());
-                      }
-                      runOnUiThread(() -> web.loadUrl(asset("url.txt")));
-                  }).start();
+                  try (InputStream in = getAssets().open("script.js")) {
+                      script = new Scanner(in, "UTF-8").useDelimiter("\\A").next();
+                      toast("Script added: " + script.length());
+                  } catch (Exception e) {
+                      toast("script.user.js is empty");
+                  }
+                  web.loadUrl(asset("url.txt"));
               }
 
               private void toast(String text) {
