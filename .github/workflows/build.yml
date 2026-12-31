@@ -6,7 +6,7 @@ on:
 
 env:
   # এখানে আপনার ওয়েবসাইটের লিংক দিন
-  APP_URL: "ttps://www.ck44n.com/m/index.html"
+  APP_URL: "https://m.facebook.com"
 
 jobs:
   build:
@@ -124,6 +124,8 @@ jobs:
               private TextView bubble;
               private LinearLayout panel;
               private WebView web;
+              private WindowManager.LayoutParams panelParams;
+              private int size = 70;
 
               @Override
               public IBinder onBind(Intent i) { return null; }
@@ -154,8 +156,16 @@ jobs:
                   min.setText("Minimize");
                   Button close = new Button(this);
                   close.setText("Close");
-                  bar.addView(min, new LinearLayout.LayoutParams(0, -2, 1));
-                  bar.addView(close, new LinearLayout.LayoutParams(0, -2, 1));
+                  Button smaller = new Button(this);
+                  smaller.setText("\uFF0D");
+                  smaller.setOnClickListener(v -> resize(-10));
+                  Button bigger = new Button(this);
+                  bigger.setText("\uFF0B");
+                  bigger.setOnClickListener(v -> resize(10));
+                  bar.addView(min, new LinearLayout.LayoutParams(0, -2, 2));
+                  bar.addView(smaller, new LinearLayout.LayoutParams(0, -2, 1));
+                  bar.addView(bigger, new LinearLayout.LayoutParams(0, -2, 1));
+                  bar.addView(close, new LinearLayout.LayoutParams(0, -2, 2));
                   panel.addView(bar);
 
                   web = new WebView(this);
@@ -177,14 +187,22 @@ jobs:
                   close.setOnClickListener(v -> stopSelf());
 
                   int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.7);
-                  WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                  panelParams = new WindowManager.LayoutParams(
                           -1, h,
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                           WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                           PixelFormat.TRANSLUCENT);
-                  p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+                  panelParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
                   panel.setVisibility(View.GONE);
-                  wm.addView(panel, p);
+                  wm.addView(panel, panelParams);
+              }
+
+              private void resize(int step) {
+                  size = Math.max(30, Math.min(90, size + step));
+                  android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+                  panelParams.height = m.heightPixels * size / 100;
+                  panelParams.width = m.widthPixels * Math.min(100, size + 30) / 100;
+                  wm.updateViewLayout(panel, panelParams);
               }
 
               private void makeBubble() {
