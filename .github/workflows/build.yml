@@ -2,11 +2,15 @@ name: Build APK
 
 on:
   push:
+    paths-ignore:
+      - config.json
+      - script.user.js
   workflow_dispatch:
 
 env:
-  # এখানে আপনার ওয়েবসাইটের লিংক দিন
-  APP_URL: "https://www.ck44n.com"
+  # নতুন APK দেওয়ার সময় এই সংখ্যা বাড়াবেন
+  APP_VERSION: "1"
+  CONFIG_URL: "https://raw.githubusercontent.com/${{ github.repository }}/main/config.json"
 
 jobs:
   build:
@@ -26,9 +30,6 @@ jobs:
       - name: Create project
         run: |
           mkdir -p app/src/main/java/com/my/bubble app/src/main/assets
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            mkdir -p app/src/main/res/mipmap-$d
-          done
           if [ -f icon.png ]; then
             SRC=icon.png
           else
@@ -38,11 +39,11 @@ jobs:
             SRC=default_icon.png
           fi
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p app/src/main/res/mipmap-$d
             cp "$SRC" app/src/main/res/mipmap-$d/ic_launcher.png
             cp "$SRC" app/src/main/res/mipmap-$d/ic_launcher_round.png
           done
-          printf '%s' "$APP_URL" | base64 -w0 > app/src/main/assets/url.txt
-          base64 -w0 script.user.js > app/src/main/assets/script.js
+          cp script.user.js app/src/main/assets/script.js
 
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -59,16 +60,17 @@ jobs:
                   applicationId 'com.my.bubble'
                   minSdk 26
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode __VERSION__
+                  versionName '__VERSION__'
               }
+              compileOptions { encoding 'UTF-8' }
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
-              <application android:label="Ck444"
+              <application android:label="My Browser"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
@@ -87,15 +89,25 @@ jobs:
           package com.my.bubble;
 
           import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.content.Intent;
+          import android.net.Uri;
           import android.os.Bundle;
+          import android.view.Gravity;
           import android.webkit.*;
-          import java.io.ByteArrayInputStream;
-          import java.io.InputStream;
+          import android.widget.TextView;
+          import java.io.*;
+          import java.net.*;
           import java.util.Scanner;
+          import org.json.JSONObject;
 
           public class MainActivity extends Activity {
+              private static final String CONFIG = "__CONFIG__";
+              private static final int VERSION = __VERSION__;
               private WebView web;
               private String script = "";
+              private String loadedUrl = "";
+              private boolean asked = false;
 
               private final String[] ads = {"doubleclick.net", "googlesyndication.com",
                       "googleadservices.com", "adservice.google.com", "adnxs.com",
@@ -106,7 +118,6 @@ jobs:
               protected void onCreate(Bundle b) {
                   super.onCreate(b);
                   web = new WebView(this);
-                  setContentView(web);
                   web.getSettings().setJavaScriptEnabled(true);
                   web.getSettings().setDomStorageEnabled(true);
                   web.getSettings().setDatabaseEnabled(true);
@@ -115,12 +126,7 @@ jobs:
                   web.getSettings().setUserAgentString(
                           web.getSettings().getUserAgentString().replace("; wv", ""));
                   CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
-                  web.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public boolean onConsoleMessage(ConsoleMessage msg) {
-                          return true;
-                      }
-                  });
+                  web.setWebChromeClient(new WebChromeClient());
                   web.setWebViewClient(new WebViewClient() {
                       @Override
                       public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -137,53 +143,93 @@ jobs:
                       }
 
                       @Override
-                      public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                          if (r.isForMainFrame()) { /* silent */ }
-                      }
-
-                      @Override
-                      public void onReceivedHttpError(WebView v, WebResourceRequest r,
-                              WebResourceResponse res) {
-                          if (r.isForMainFrame()) { /* silent */ }
-                      }
-
-                      @Override
                       public void onPageFinished(WebView v, String url) {
                           CookieManager.getInstance().flush();
-                          if (!script.isEmpty()) {
-                              v.evaluateJavascript("(function(){var unsafeWindow=window;"
-                                      + "function GM_addStyle(c){var s=document.createElement('style');"
-                                      + "s.textContent=c;document.head.appendChild(s);}"
+                          if (script.isEmpty()) return;
+                          v.evaluateJavascript("(function(){var unsafeWindow=window;"
+                                  + "function GM_addStyle(c){var s=document.createElement('style');"
+                                  + "s.textContent=c;document.head.appendChild(s);}"
                                   + "function GM_setValue(k,v){localStorage.setItem('gm_'+k,JSON.stringify(v));}"
                                   + "function GM_getValue(k,d){var v=localStorage.getItem('gm_'+k);"
                                   + "return v===null?d:JSON.parse(v);}"
                                   + "function GM_deleteValue(k){localStorage.removeItem('gm_'+k);}\n"
-                                      + script + "\n})();", null);
-                          }
+                                  + script + "\n})();", null);
                       }
                   });
-
-                  try (InputStream in = getAssets().open("script.js")) {
-                      script = decode(new Scanner(in, "UTF-8").useDelimiter("\\A").next());
-                  } catch (Exception e) {
-                      script = "";
-                  }
-                  web.loadUrl(decode(asset("url.txt")));
               }
 
-              private String decode(String s) {
-                  try {
-                      return new String(android.util.Base64.decode(s, android.util.Base64.DEFAULT), "UTF-8");
-                  } catch (Exception e) {
-                      return s;
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  check();
+              }
+
+              private void check() {
+                  new Thread(() -> {
+                      try {
+                          JSONObject c = new JSONObject(fetch(CONFIG));
+                          if (!c.getBoolean("enabled")) {
+                              String m = c.optString("message");
+                              runOnUiThread(() -> block(m));
+                              return;
+                          }
+                          String s;
+                          try {
+                              s = fetch(c.getString("script_url"));
+                          } catch (Exception e) {
+                              s = read(getAssets().open("script.js"));
+                          }
+                          String js = s;
+                          String url = c.getString("url");
+                          runOnUiThread(() -> open(c, url, js));
+                      } catch (Exception e) {
+                          runOnUiThread(() -> block("ইন্টারনেট চালু করে এখানে চাপ দিন"));
+                      }
+                  }).start();
+              }
+
+              private void open(JSONObject c, String url, String js) {
+                  boolean changed = !url.equals(loadedUrl) || !js.equals(script);
+                  script = js;
+                  setContentView(web);
+                  if (changed) {
+                      loadedUrl = url;
+                      web.loadUrl(url);
+                  }
+                  String apk = c.optString("apk_url");
+                  if (c.optInt("version") > VERSION && !apk.isEmpty() && !asked) {
+                      asked = true;
+                      new AlertDialog.Builder(this)
+                              .setMessage("নতুন আপডেট এসেছে")
+                              .setPositiveButton("আপডেট করুন", (d, w) ->
+                                      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apk))))
+                              .setNegativeButton("পরে", null)
+                              .show();
                   }
               }
 
-              private String asset(String name) {
-                  try (InputStream in = getAssets().open(name)) {
-                      return new Scanner(in).next();
-                  } catch (Exception e) {
-                      return "";
+              private void block(String message) {
+                  TextView t = new TextView(this);
+                  t.setText(message);
+                  t.setTextSize(18);
+                  t.setGravity(Gravity.CENTER);
+                  t.setOnClickListener(v -> check());
+                  setContentView(t);
+              }
+
+              private String fetch(String address) throws IOException {
+                  HttpURLConnection h = (HttpURLConnection) new URL(
+                          address + "?t=" + System.currentTimeMillis()).openConnection();
+                  h.setConnectTimeout(10000);
+                  h.setReadTimeout(10000);
+                  h.setUseCaches(false);
+                  if (h.getResponseCode() != 200) throw new IOException("HTTP error");
+                  return read(h.getInputStream());
+              }
+
+              private String read(InputStream in) throws IOException {
+                  try (Scanner s = new Scanner(in, "UTF-8")) {
+                      return s.useDelimiter("\\A").hasNext() ? s.next() : "";
                   }
               }
 
@@ -194,6 +240,9 @@ jobs:
               }
           }
           EOF
+
+          sed -i "s|__VERSION__|$APP_VERSION|g" app/build.gradle app/src/main/java/com/my/bubble/MainActivity.java
+          sed -i "s|__CONFIG__|$CONFIG_URL|" app/src/main/java/com/my/bubble/MainActivity.java
 
       - name: Build
         run: gradle assembleDebug
