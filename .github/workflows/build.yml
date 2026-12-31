@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
 
 env:
-  # আপনার repo-তে config.json এর raw লিংক দিন (নিচের ধাপ দেখুন)
-  CONFIG_URL: "https://raw.githubusercontent.com/fxlbetai-ui/admin/main/config.json"
+  # এখানে আপনার ওয়েবসাইটের লিংক দিন
+  APP_URL: "https://www.ck44n.com"
 
 jobs:
   build:
@@ -25,7 +25,7 @@ jobs:
 
       - name: Create project
         run: |
-          mkdir -p app/src/main/java/com/my/bubble
+          mkdir -p app/src/main/java/com/my/bubble app/src/main/assets
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p app/src/main/res/mipmap-$d
           done
@@ -41,6 +41,8 @@ jobs:
             cp "$SRC" app/src/main/res/mipmap-$d/ic_launcher.png
             cp "$SRC" app/src/main/res/mipmap-$d/ic_launcher_round.png
           done
+          printf '%s' "$APP_URL" | base64 -w0 > app/src/main/assets/url.txt
+          base64 -w0 script.user.js > app/src/main/assets/script.js
 
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -48,7 +50,7 @@ jobs:
           include ':app'
           EOF
 
-          cat > app/build.gradle <<EOF
+          cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' version '8.5.2' }
           android {
               namespace 'com.my.bubble'
@@ -59,26 +61,14 @@ jobs:
                   targetSdk 34
                   versionCode 1
                   versionName '1.0'
-                  buildConfigField "String", "CONFIG_URL", "\\"${CONFIG_URL}\\""
-              }
-              buildFeatures { buildConfig true }
-              buildTypes {
-                  debug {
-                      minifyEnabled true
-                      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-                  }
               }
           }
-          EOF
-
-          cat > app/proguard-rules.pro <<'EOF'
-          -keep class com.my.bubble.MainActivity { *; }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
-              <application android:label="My Browser"
+              <application android:label="Ck444"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
@@ -99,9 +89,9 @@ jobs:
           import android.app.Activity;
           import android.os.Bundle;
           import android.webkit.*;
-          import java.io.*;
-          import java.net.*;
-          import org.json.JSONObject;
+          import java.io.ByteArrayInputStream;
+          import java.io.InputStream;
+          import java.util.Scanner;
 
           public class MainActivity extends Activity {
               private WebView web;
@@ -164,39 +154,37 @@ jobs:
                               v.evaluateJavascript("(function(){var unsafeWindow=window;"
                                       + "function GM_addStyle(c){var s=document.createElement('style');"
                                       + "s.textContent=c;document.head.appendChild(s);}"
-                                      + "function GM_setValue(k,v){localStorage.setItem('gm_'+k,JSON.stringify(v));}"
-                                      + "function GM_getValue(k,d){var v=localStorage.getItem('gm_'+k);"
-                                      + "return v===null?d:JSON.parse(v);}"
-                                      + "function GM_deleteValue(k){localStorage.removeItem('gm_'+k);}\n"
+                                  + "function GM_setValue(k,v){localStorage.setItem('gm_'+k,JSON.stringify(v));}"
+                                  + "function GM_getValue(k,d){var v=localStorage.getItem('gm_'+k);"
+                                  + "return v===null?d:JSON.parse(v);}"
+                                  + "function GM_deleteValue(k){localStorage.removeItem('gm_'+k);}\n"
                                       + script + "\n})();", null);
                           }
                       }
                   });
 
-                  new Thread(() -> {
-                      String siteUrl = "about:blank";
-                      try {
-                          JSONObject cfg = new JSONObject(fetch(BuildConfig.CONFIG_URL));
-                          siteUrl = cfg.getString("url");
-                          script = new String(android.util.Base64.decode(cfg.getString("script"),
-                                  android.util.Base64.DEFAULT), "UTF-8");
-                      } catch (Exception e) {
-                          // নেট না থাকলে বা এরর হলে খালি পাতা দেখাবে
-                      }
-                      final String finalUrl = siteUrl;
-                      runOnUiThread(() -> web.loadUrl(finalUrl));
-                  }).start();
+                  try (InputStream in = getAssets().open("script.js")) {
+                      script = decode(new Scanner(in, "UTF-8").useDelimiter("\\A").next());
+                  } catch (Exception e) {
+                      script = "";
+                  }
+                  web.loadUrl(decode(asset("url.txt")));
               }
 
-              private String fetch(String urlStr) throws Exception {
-                  HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
-                  c.setConnectTimeout(10000);
-                  BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
-                  StringBuilder sb = new StringBuilder();
-                  String line;
-                  while ((line = r.readLine()) != null) sb.append(line);
-                  r.close();
-                  return sb.toString();
+              private String decode(String s) {
+                  try {
+                      return new String(android.util.Base64.decode(s, android.util.Base64.DEFAULT), "UTF-8");
+                  } catch (Exception e) {
+                      return s;
+                  }
+              }
+
+              private String asset(String name) {
+                  try (InputStream in = getAssets().open(name)) {
+                      return new Scanner(in).next();
+                  } catch (Exception e) {
+                      return "";
+                  }
               }
 
               @Override
