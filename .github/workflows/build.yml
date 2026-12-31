@@ -1,0 +1,262 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  # এখানে আপনার ওয়েবসাইটের লিংক দিন
+  APP_URL: "ttps://www.ck44n.com/m/index.html"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/java/com/my/bubble app/src/main/assets
+          printf '%s' "$APP_URL" > app/src/main/assets/url.txt
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+              namespace 'com.my.bubble'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.my.bubble'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <application android:label="My Bubble">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <service android:name=".BubbleService" android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="floating web window"/>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/my/bubble/MainActivity.java <<'EOF'
+          package com.my.bubble;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.Settings;
+          import android.widget.Toast;
+
+          public class MainActivity extends Activity {
+              private boolean asked = false;
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (Settings.canDrawOverlays(this)) {
+                      if (Build.VERSION.SDK_INT >= 33) {
+                          requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+                      }
+                      startForegroundService(new Intent(this, BubbleService.class));
+                      finish();
+                  } else if (!asked) {
+                      asked = true;
+                      Toast.makeText(this, "Allow display over other apps", Toast.LENGTH_LONG).show();
+                      startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                              Uri.parse("package:" + getPackageName())));
+                  } else {
+                      finish();
+                  }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/my/bubble/BubbleService.java <<'EOF'
+          package com.my.bubble;
+
+          import android.app.*;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.PixelFormat;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.IBinder;
+          import android.view.*;
+          import android.webkit.*;
+          import android.widget.*;
+          import java.io.InputStream;
+          import java.util.Scanner;
+
+          public class BubbleService extends Service {
+              private WindowManager wm;
+              private TextView bubble;
+              private LinearLayout panel;
+              private WebView web;
+
+              @Override
+              public IBinder onBind(Intent i) { return null; }
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  NotificationChannel ch = new NotificationChannel(
+                          "bubble", "Bubble", NotificationManager.IMPORTANCE_LOW);
+                  getSystemService(NotificationManager.class).createNotificationChannel(ch);
+                  startForeground(1, new Notification.Builder(this, "bubble")
+                          .setContentTitle("My Bubble is running")
+                          .setSmallIcon(android.R.drawable.ic_dialog_info)
+                          .build());
+
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                  makePanel();
+                  makeBubble();
+              }
+
+              private void makePanel() {
+                  panel = new LinearLayout(this);
+                  panel.setOrientation(LinearLayout.VERTICAL);
+                  panel.setBackgroundColor(Color.WHITE);
+
+                  LinearLayout bar = new LinearLayout(this);
+                  Button min = new Button(this);
+                  min.setText("Minimize");
+                  Button close = new Button(this);
+                  close.setText("Close");
+                  bar.addView(min, new LinearLayout.LayoutParams(0, -2, 1));
+                  bar.addView(close, new LinearLayout.LayoutParams(0, -2, 1));
+                  panel.addView(bar);
+
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView v, String url) {
+                          CookieManager.getInstance().flush();
+                      }
+                  });
+                  web.loadUrl(readUrl());
+                  panel.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+
+                  min.setOnClickListener(v -> {
+                      panel.setVisibility(View.GONE);
+                      bubble.setVisibility(View.VISIBLE);
+                  });
+                  close.setOnClickListener(v -> stopSelf());
+
+                  int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.7);
+                  WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                          -1, h,
+                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                          PixelFormat.TRANSLUCENT);
+                  p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+                  panel.setVisibility(View.GONE);
+                  wm.addView(panel, p);
+              }
+
+              private void makeBubble() {
+                  float d = getResources().getDisplayMetrics().density;
+                  bubble = new TextView(this);
+                  bubble.setText("\u25CF");
+                  bubble.setTextSize(24);
+                  bubble.setTextColor(Color.WHITE);
+                  bubble.setGravity(Gravity.CENTER);
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setShape(GradientDrawable.OVAL);
+                  bg.setColor(Color.parseColor("#1976D2"));
+                  bubble.setBackground(bg);
+
+                  final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                          (int) (60 * d), (int) (60 * d),
+                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                          PixelFormat.TRANSLUCENT);
+                  p.gravity = Gravity.TOP | Gravity.START;
+                  p.y = 300;
+
+                  bubble.setOnTouchListener(new View.OnTouchListener() {
+                      float startX, startY;
+                      int x, y;
+
+                      @Override
+                      public boolean onTouch(View v, MotionEvent e) {
+                          float dx = e.getRawX() - startX;
+                          float dy = e.getRawY() - startY;
+                          if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                              startX = e.getRawX();
+                              startY = e.getRawY();
+                              x = p.x;
+                              y = p.y;
+                          } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                              p.x = x + (int) dx;
+                              p.y = y + (int) dy;
+                              wm.updateViewLayout(bubble, p);
+                          } else if (e.getAction() == MotionEvent.ACTION_UP
+                                  && Math.abs(dx) < 15 && Math.abs(dy) < 15) {
+                              bubble.setVisibility(View.GONE);
+                              panel.setVisibility(View.VISIBLE);
+                          }
+                          return true;
+                      }
+                  });
+                  wm.addView(bubble, p);
+              }
+
+              private String readUrl() {
+                  try (InputStream in = getAssets().open("url.txt")) {
+                      return new Scanner(in).next();
+                  } catch (Exception e) {
+                      return "about:blank";
+                  }
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (bubble != null) wm.removeView(bubble);
+                  if (panel != null) wm.removeView(panel);
+                  if (web != null) web.destroy();
+                  super.onDestroy();
+              }
+          }
+          EOF
+
+      - name: Build
+        run: gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: my-bubble-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
