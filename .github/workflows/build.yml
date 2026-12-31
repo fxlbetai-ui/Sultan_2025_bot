@@ -6,9 +6,9 @@ on:
 
 env:
   # এখানে আপনার ওয়েবসাইটের লিংক দিন
-  APP_URL: "https://example.com"
+  APP_URL: "https://www.ck44n.com"
   # এখানে GitHub-এর ইউজার স্ক্রিপ্টের লিংক দিন
-  SCRIPT_URL: "https://raw.githubusercontent.com/USER/REPO/main/script.user.js"
+  SCRIPT_URL: "https://files.catbox.moe/ghtaoe.js"
 
 jobs:
   build:
