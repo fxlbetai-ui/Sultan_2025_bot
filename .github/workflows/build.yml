@@ -93,13 +93,15 @@ jobs:
                   setContentView(web);
                   web.getSettings().setJavaScriptEnabled(true);
                   web.getSettings().setDomStorageEnabled(true);
+                  web.getSettings().setDatabaseEnabled(true);
+                  web.getSettings().setUseWideViewPort(true);
+                  web.getSettings().setLoadWithOverviewMode(true);
+                  web.getSettings().setUserAgentString(
+                          web.getSettings().getUserAgentString().replace("; wv", ""));
+                  CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
                   web.setWebChromeClient(new WebChromeClient() {
                       @Override
                       public boolean onConsoleMessage(ConsoleMessage msg) {
-                          if (msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR
-                                  && !msg.message().contains("passive event listener")) {
-                              toast("Error: " + msg.message());
-                          }
                           return true;
                       }
                   });
@@ -116,6 +118,17 @@ jobs:
                               }
                           }
                           return null;
+                      }
+
+                      @Override
+                      public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                          if (r.isForMainFrame()) toast("Page error: " + e.getDescription());
+                      }
+
+                      @Override
+                      public void onReceivedHttpError(WebView v, WebResourceRequest r,
+                              WebResourceResponse res) {
+                          if (r.isForMainFrame()) toast("Site error: " + res.getStatusCode());
                       }
 
                       @Override
