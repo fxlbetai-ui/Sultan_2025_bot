@@ -6,7 +6,7 @@ on:
 
 env:
   # এখানে আপনার ওয়েবসাইটের লিংক দিন
-  APP_URL: "https://m.facebook.com"
+  APP_URL: "https://9zy4j7uwrj.apps.bot-hosting.cloud"
 
 jobs:
   build:
@@ -125,7 +125,6 @@ jobs:
               private LinearLayout panel;
               private WebView web;
               private WindowManager.LayoutParams panelParams;
-              private int size = 70;
 
               @Override
               public IBinder onBind(Intent i) { return null; }
@@ -147,25 +146,27 @@ jobs:
               }
 
               private void makePanel() {
+                  float d = getResources().getDisplayMetrics().density;
+                  final android.util.DisplayMetrics m = getResources().getDisplayMetrics();
                   panel = new LinearLayout(this);
                   panel.setOrientation(LinearLayout.VERTICAL);
                   panel.setBackgroundColor(Color.WHITE);
 
                   LinearLayout bar = new LinearLayout(this);
-                  Button min = new Button(this);
-                  min.setText("Minimize");
-                  Button close = new Button(this);
-                  close.setText("Close");
-                  Button smaller = new Button(this);
-                  smaller.setText("\uFF0D");
-                  smaller.setOnClickListener(v -> resize(-10));
-                  Button bigger = new Button(this);
-                  bigger.setText("\uFF0B");
-                  bigger.setOnClickListener(v -> resize(10));
-                  bar.addView(min, new LinearLayout.LayoutParams(0, -2, 2));
-                  bar.addView(smaller, new LinearLayout.LayoutParams(0, -2, 1));
-                  bar.addView(bigger, new LinearLayout.LayoutParams(0, -2, 1));
-                  bar.addView(close, new LinearLayout.LayoutParams(0, -2, 2));
+                  bar.setBackgroundColor(Color.parseColor("#1976D2"));
+                  TextView title = new TextView(this);
+                  title.setText("\u2630");
+                  title.setTextSize(20);
+                  title.setTextColor(Color.WHITE);
+                  title.setGravity(Gravity.CENTER);
+                  TextView close = new TextView(this);
+                  close.setText("\u2715");
+                  close.setTextSize(20);
+                  close.setTextColor(Color.WHITE);
+                  close.setGravity(Gravity.CENTER);
+                  close.setOnClickListener(v -> stopSelf());
+                  bar.addView(title, new LinearLayout.LayoutParams(0, (int) (40 * d), 1));
+                  bar.addView(close, new LinearLayout.LayoutParams((int) (48 * d), (int) (40 * d)));
                   panel.addView(bar);
 
                   web = new WebView(this);
@@ -180,29 +181,76 @@ jobs:
                   web.loadUrl(readUrl());
                   panel.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
 
-                  min.setOnClickListener(v -> {
-                      panel.setVisibility(View.GONE);
-                      bubble.setVisibility(View.VISIBLE);
-                  });
-                  close.setOnClickListener(v -> stopSelf());
+                  TextView grip = new TextView(this);
+                  grip.setText("\u2921");
+                  grip.setTextSize(18);
+                  grip.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                  grip.setPadding(0, 0, (int) (12 * d), 0);
+                  grip.setBackgroundColor(Color.parseColor("#DDDDDD"));
+                  panel.addView(grip, new LinearLayout.LayoutParams(-1, (int) (32 * d)));
 
-                  int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.7);
                   panelParams = new WindowManager.LayoutParams(
-                          -1, h,
+                          (int) (m.widthPixels * 0.9), (int) (m.heightPixels * 0.6),
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                           WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                           PixelFormat.TRANSLUCENT);
+                  panelParams.gravity = Gravity.TOP | Gravity.START;
+                  panelParams.x = (int) (m.widthPixels * 0.05);
+                  panelParams.y = (int) (m.heightPixels * 0.15);
                   panelParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+
+                  // top bar: drag to move, tap to minimize
+                  title.setOnTouchListener(new View.OnTouchListener() {
+                      float startX, startY;
+                      int x, y;
+
+                      @Override
+                      public boolean onTouch(View v, MotionEvent e) {
+                          float dx = e.getRawX() - startX;
+                          float dy = e.getRawY() - startY;
+                          if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                              startX = e.getRawX();
+                              startY = e.getRawY();
+                              x = panelParams.x;
+                              y = panelParams.y;
+                          } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                              panelParams.x = x + (int) dx;
+                              panelParams.y = y + (int) dy;
+                              wm.updateViewLayout(panel, panelParams);
+                          } else if (e.getAction() == MotionEvent.ACTION_UP
+                                  && Math.abs(dx) < 15 && Math.abs(dy) < 15) {
+                              panel.setVisibility(View.GONE);
+                              bubble.setVisibility(View.VISIBLE);
+                          }
+                          return true;
+                      }
+                  });
+
+                  // bottom bar: drag up = smaller, drag down = bigger
+                  grip.setOnTouchListener(new View.OnTouchListener() {
+                      float startX, startY;
+                      int w, h;
+
+                      @Override
+                      public boolean onTouch(View v, MotionEvent e) {
+                          if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                              startX = e.getRawX();
+                              startY = e.getRawY();
+                              w = panelParams.width;
+                              h = panelParams.height;
+                          } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                              int nw = w + (int) (e.getRawX() - startX);
+                              int nh = h + (int) (e.getRawY() - startY);
+                              panelParams.width = Math.max((int) (180 * d), Math.min(m.widthPixels, nw));
+                              panelParams.height = Math.max((int) (200 * d), Math.min(m.heightPixels, nh));
+                              wm.updateViewLayout(panel, panelParams);
+                          }
+                          return true;
+                      }
+                  });
+
                   panel.setVisibility(View.GONE);
                   wm.addView(panel, panelParams);
-              }
-
-              private void resize(int step) {
-                  size = Math.max(30, Math.min(90, size + step));
-                  android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-                  panelParams.height = m.heightPixels * size / 100;
-                  panelParams.width = m.widthPixels * Math.min(100, size + 30) / 100;
-                  wm.updateViewLayout(panel, panelParams);
               }
 
               private void makeBubble() {
