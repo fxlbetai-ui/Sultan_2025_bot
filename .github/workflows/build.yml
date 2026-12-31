@@ -173,9 +173,30 @@ jobs:
                   web.getSettings().setJavaScriptEnabled(true);
                   web.getSettings().setDomStorageEnabled(true);
                   web.setWebViewClient(new WebViewClient() {
+                      final String[] ads = {"doubleclick.net", "googlesyndication.com",
+                              "googleadservices.com", "adservice.google.com", "adnxs.com",
+                              "taboola.com", "outbrain.com", "popads.net", "popcash.net",
+                              "propellerads.com", "adsterra.com", "onclickads.net"};
+
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                          String host = r.getUrl().getHost();
+                          if (host != null) {
+                              for (String ad : ads) {
+                                  if (host.equals(ad) || host.endsWith("." + ad)) {
+                                      return new WebResourceResponse("text/plain", "utf-8",
+                                              new java.io.ByteArrayInputStream(new byte[0]));
+                                  }
+                              }
+                          }
+                          return null;
+                      }
+
                       @Override
                       public void onPageFinished(WebView v, String url) {
                           CookieManager.getInstance().flush();
+                          String js = getSharedPreferences("app", MODE_PRIVATE).getString("js", "");
+                          if (!js.isEmpty()) v.evaluateJavascript(js, null);
                       }
                   });
                   web.loadUrl(readUrl());
@@ -190,6 +211,36 @@ jobs:
                   web.setScaleX(scale[0]);
                   web.setScaleY(scale[0]);
                   panel.addView(box, new LinearLayout.LayoutParams(-1, 0, 1));
+
+                  // user script editor
+                  final LinearLayout editor = new LinearLayout(this);
+                  editor.setOrientation(LinearLayout.VERTICAL);
+                  editor.setBackgroundColor(Color.WHITE);
+                  editor.setVisibility(View.GONE);
+                  Button save = new Button(this);
+                  save.setText("Save");
+                  final EditText input = new EditText(this);
+                  input.setHint("Paste user script here");
+                  input.setGravity(Gravity.TOP);
+                  input.setText(getSharedPreferences("app", MODE_PRIVATE).getString("js", ""));
+                  editor.addView(save);
+                  editor.addView(input, new LinearLayout.LayoutParams(-1, -1));
+                  box.addView(editor, new FrameLayout.LayoutParams(-1, -1));
+
+                  TextView script = new TextView(this);
+                  script.setText("JS");
+                  script.setTextSize(12);
+                  script.setTextColor(Color.WHITE);
+                  script.setGravity(Gravity.CENTER);
+                  script.setOnClickListener(v -> editor.setVisibility(
+                          editor.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+                  bar.addView(script, 1, new LinearLayout.LayoutParams((int) (44 * d), (int) (24 * d)));
+                  save.setOnClickListener(v -> {
+                      getSharedPreferences("app", MODE_PRIVATE).edit()
+                              .putString("js", input.getText().toString()).apply();
+                      editor.setVisibility(View.GONE);
+                      web.reload();
+                  });
 
                   TextView grip = new TextView(this);
                   grip.setText("\u2921");
