@@ -57,13 +57,14 @@ jobs:
               namespace 'com.my.bubble'
               compileSdk 34
               defaultConfig {
-                  applicationId 'com.my.bubble'
+                  applicationId 'com.my.bubble1'
                   minSdk 26
                   targetSdk 34
                   versionCode __VERSION__
                   versionName '__VERSION__'
               }
               compileOptions { encoding 'UTF-8' }
+              buildTypes { debug { debuggable false } }
           }
           EOF
 
@@ -118,6 +119,7 @@ jobs:
               @Override
               protected void onCreate(Bundle b) {
                   super.onCreate(b);
+                  if (!genuine()) { finishAffinity(); return; }
                   web = new WebView(this);
                   web.getSettings().setJavaScriptEnabled(true);
                   web.getSettings().setDomStorageEnabled(true);
@@ -231,6 +233,21 @@ jobs:
               private String read(InputStream in) throws IOException {
                   try (Scanner s = new Scanner(in, "UTF-8")) {
                       return s.useDelimiter("\\A").hasNext() ? s.next() : "";
+                  }
+              }
+
+              private boolean genuine() {
+                  try {
+                      byte[] cert = getPackageManager().getPackageInfo(getPackageName(),
+                              android.content.pm.PackageManager.GET_SIGNATURES)
+                              .signatures[0].toByteArray();
+                      StringBuilder hex = new StringBuilder();
+                      for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(cert)) {
+                          hex.append(String.format("%02X", x & 0xff));
+                      }
+                      return hex.toString().equalsIgnoreCase("9825E4EF9E5BCEA27D493B9E07419211DA8C07508A447E19D9B16CD8487772AA");
+                  } catch (Exception e) {
+                      return false;
                   }
               }
 
