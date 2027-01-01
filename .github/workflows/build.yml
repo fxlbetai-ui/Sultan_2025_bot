@@ -70,7 +70,7 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
-              <application android:label="cv666"
+              <application android:label="My Browser"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
@@ -97,7 +97,8 @@ jobs:
           import android.webkit.*;
           import android.widget.TextView;
           import java.io.*;
-          import java.net.*;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
           import java.util.Scanner;
           import org.json.JSONObject;
 
