@@ -74,7 +74,7 @@ jobs:
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
-                  <activity android:name=".MainActivity" android:ex6ported="true"
+                  <activity android:name=".MainActivity" android:exported="true"
                       android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
@@ -97,8 +97,7 @@ jobs:
           import android.webkit.*;
           import android.widget.TextView;
           import java.io.*;
-          import java.net.HttpURLConnection;
-          import java.net.URL;
+          import java.net.*;
           import java.util.Scanner;
           import org.json.JSONObject;
 
